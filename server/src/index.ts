@@ -10,9 +10,11 @@ import { registerHealthRoute } from './routes/health.ts'
 import { registerVertexRoutes } from './routes/vertex.ts'
 import { registerWanRoutes } from './routes/wan.ts'
 import { registerTaskRoutes } from './routes/tasks.ts'
+import registerMiMoRoutes from './routes/mimo.ts'
 import { createTaskStore } from './storage/taskStore.ts'
+import { createImageStore } from './storage/imageStore.ts'
 
-dotenv.config()
+dotenv.config({ path: path.resolve(process.cwd(), '../.env') })
 
 const config = loadConfig()
 const app = express()
@@ -33,6 +35,9 @@ const apiRouter = express.Router()
 const taskStore = createTaskStore(config.dataDir)
 await taskStore.init()
 
+const imageStore = createImageStore(config.dataDir)
+await imageStore.init()
+
 registerHealthRoute(apiRouter, {
   dashscopeConfigured: Boolean(config.dashscopeApiKey),
   dashscopeBaseUrl: config.dashscopeBaseUrl,
@@ -47,6 +52,7 @@ registerVertexRoutes(apiRouter, {
   googleAuth,
   googleAxios,
   taskStore,
+  imageStore,
 })
 
 registerWanRoutes(apiRouter, {
@@ -60,9 +66,16 @@ registerTaskRoutes(apiRouter, {
   dataDir: config.dataDir,
 })
 
+// Register MiMo routes
+apiRouter.use('/mimo', registerMiMoRoutes)
+
 app.use('/api', apiRouter)
 
-const distDir = path.resolve(process.cwd(), 'dist')
+// Serve saved images
+const imagesDir = path.join(path.isAbsolute(config.dataDir) ? config.dataDir : path.resolve(process.cwd(), config.dataDir), 'images')
+app.use('/images', express.static(imagesDir))
+
+const distDir = path.resolve(process.cwd(), '../dist')
 const indexHtml = path.join(distDir, 'index.html')
 if (fs.existsSync(indexHtml)) {
   app.use(express.static(distDir))

@@ -6,7 +6,7 @@ export type WanCreateTaskInput = {
   img_url: string
   negative_prompt?: string
   audio_url?: string
-  resolution?: '720P' | '1080P'
+  resolution?: '720P' | '1080P' | '4K'
   duration?: number
   prompt_extend?: boolean
   shot_type?: 'single' | 'multi'

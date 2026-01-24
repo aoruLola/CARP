@@ -6,8 +6,10 @@ export type VeoCreateTaskInput = {
   model?: string
   prompt: string
   img_url?: string
+  end_img_url?: string
   negative_prompt?: string
-  resolution?: '720P' | '1080P'
+  generate_audio?: boolean
+  resolution?: '720P' | '1080P' | '4K'
   duration?: number
   seed?: number
 }
@@ -85,12 +87,17 @@ export const createVeoTask = async (params: {
   googleAxios: AxiosInstance
 }) => {
   const { input, googleProjectId, googleLocation, googleAuth, googleAxios } = params
+  const requestId = `veo-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
 
   const model = input.model || 'veo3.1'
   const modelId = mapModelId(model)
   const durationSeconds = normalizeDuration(input.duration)
   const seed = clampInt(input.seed, 0, 2147483647)
-  const vertexResolution = input.resolution === '1080P' ? '1080p' : input.resolution === '720P' ? '720p' : undefined
+  const vertexResolution = input.resolution === '4K' ? '4k' : input.resolution === '1080P' ? '1080p' : input.resolution === '720P' ? '720p' : undefined
+
+  console.log(
+    `[Veo ${requestId}] start model=${modelId} location=${googleLocation} duration=${durationSeconds}s resolution=${vertexResolution || 'default'} seed=${seed ?? 'none'} promptLen=${input.prompt?.length ?? 0}`
+  )
 
   let accessToken: { token?: string | null }
   try {
@@ -122,11 +129,23 @@ export const createVeoTask = async (params: {
   const endpointBeta = `${vertexBaseUrl}/v1beta1/projects/${googleProjectId}/locations/${googleLocation}/publishers/google/models/${modelId}:predictLongRunning`
 
   const image = await extractImage(input.img_url)
+  const endImage = await extractImage(input.end_img_url)
+  console.log(
+    `[Veo ${requestId}] inputs image=${image.bytesBase64Encoded ? `${Math.round(image.bytesBase64Encoded.length / 1024)}KB` : 'none'} end_image=${
+      endImage.bytesBase64Encoded ? `${Math.round(endImage.bytesBase64Encoded.length / 1024)}KB` : 'none'
+    }`
+  )
   const instance: any = { prompt: input.prompt }
   if (image.bytesBase64Encoded) {
     instance.image = {
       bytesBase64Encoded: image.bytesBase64Encoded,
       ...(image.mimeType ? { mimeType: image.mimeType } : {}),
+    }
+  }
+  if (endImage.bytesBase64Encoded) {
+    instance.end_image = {
+      bytesBase64Encoded: endImage.bytesBase64Encoded,
+      ...(endImage.mimeType ? { mimeType: endImage.mimeType } : {}),
     }
   }
 
@@ -137,6 +156,7 @@ export const createVeoTask = async (params: {
       durationSeconds,
       ...(vertexResolution ? { resolution: vertexResolution } : {}),
       ...(input.negative_prompt ? { negativePrompt: input.negative_prompt } : {}),
+      ...(typeof input.generate_audio === 'boolean' ? { generateAudio: input.generate_audio } : {}),
       ...(seed !== undefined ? { seed } : {}),
     },
   }
@@ -148,11 +168,14 @@ export const createVeoTask = async (params: {
 
   let startResponse: any
   try {
+    console.log(`[Veo ${requestId}] submit predictLongRunning -> ${endpoint}`)
     startResponse = await googleAxios.post(endpoint, payload, { headers, timeout: 60_000 })
   } catch (e: any) {
     if (e?.response?.status === 404) {
+      console.log(`[Veo ${requestId}] submit 404, retrying v1beta1 -> ${endpointBeta}`)
       startResponse = await googleAxios.post(endpointBeta, payload, { headers, timeout: 60_000 })
     } else {
+      console.error(`[Veo ${requestId}] submit failed`, e?.message || e)
       throw e
     }
   }
@@ -164,12 +187,14 @@ export const createVeoTask = async (params: {
     err.data = { message: 'Vertex 未返回 operation name', error: 'Vertex 未返回 operation name', raw: startResponse.data }
     throw err
   }
+  console.log(`[Veo ${requestId}] operationName=${operationName}`)
 
   const fetchEndpoint = `${vertexBaseUrl}/v1/projects/${googleProjectId}/locations/${googleLocation}/publishers/google/models/${modelId}:fetchPredictOperation`
   const fetchEndpointBeta = `${vertexBaseUrl}/v1beta1/projects/${googleProjectId}/locations/${googleLocation}/publishers/google/models/${modelId}:fetchPredictOperation`
 
   const startAt = Date.now()
   let operationData: any = undefined
+  let pollCount = 0
 
   while (Date.now() - startAt < 8 * 60 * 1000) {
     if (operationData && Boolean(operationData?.done || operationData?.response || operationData?.error)) break
@@ -177,6 +202,10 @@ export const createVeoTask = async (params: {
 
     let fetchRes: any
     try {
+      pollCount += 1
+      if (pollCount === 1 || pollCount % 3 === 0) {
+        console.log(`[Veo ${requestId}] polling #${pollCount} elapsed=${Math.round((Date.now() - startAt) / 1000)}s`)
+      }
       fetchRes = await googleAxios.post(fetchEndpoint, { operationName }, { headers, timeout: 60_000 })
     } catch (e: any) {
       if (e?.response?.status === 404) {
@@ -200,6 +229,7 @@ export const createVeoTask = async (params: {
   }
 
   if (operationData?.error) {
+    console.error(`[Veo ${requestId}] operation error`, operationData?.error)
     const err: any = new Error(operationData.error?.message || 'Vertex 操作失败')
     err.status = 502
     err.data = {
@@ -226,10 +256,12 @@ export const createVeoTask = async (params: {
 
   let videoDataUrl: string | undefined
   if (videoBytes) {
+    console.log(`[Veo ${requestId}] got inline video bytes`)
     videoDataUrl = `data:video/mp4;base64,${videoBytes}`
   } else {
     const gcsUri = firstVideo?.gcsUri || firstPrediction?.video?.gcsUri || firstPrediction?.gcsUri
     if (typeof gcsUri === 'string' && gcsUri.startsWith('gs://')) {
+      console.log(`[Veo ${requestId}] downloading from gcsUri=${gcsUri}`)
       const withoutScheme = gcsUri.slice('gs://'.length)
       const [bucket, ...rest] = withoutScheme.split('/')
       const objectName = rest.join('/')
@@ -256,6 +288,7 @@ export const createVeoTask = async (params: {
     err.data = { message: '未能从 Vertex 响应解析视频', error: '未能从 Vertex 响应解析视频', raw: operationData }
     throw err
   }
+  console.log(`[Veo ${requestId}] done elapsed=${Math.round((Date.now() - startAt) / 1000)}s`)
 
   return {
     task_id: 'vertex-' + Date.now(),

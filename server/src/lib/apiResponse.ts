@@ -8,6 +8,7 @@ export const fail = (payload: {
   code?: string
   details?: unknown
   status?: number
+  data?: unknown // Add data field
 }) => {
   const { status, ...rest } = payload
   return { ok: false, ...rest, ...(status ? { status } : {}) }

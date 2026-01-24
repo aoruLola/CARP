@@ -2,9 +2,11 @@ import type { Router } from 'express'
 import type { AxiosInstance } from 'axios'
 import type { GoogleAuth } from 'google-auth-library'
 import { createVeoTask } from '../services/veo.ts'
+import { createImagenTask } from '../services/imagen.ts'
 import { ok, fail } from '../lib/apiResponse.ts'
 import { createRateLimit } from '../lib/rateLimit.ts'
 import type { TaskStore } from '../storage/taskStore.ts'
+import type { ImageStore } from '../storage/imageStore.ts'
 
 export const registerVertexRoutes = (router: Router, deps: {
   googleProjectId?: string
@@ -12,6 +14,7 @@ export const registerVertexRoutes = (router: Router, deps: {
   googleAuth: GoogleAuth
   googleAxios: AxiosInstance
   taskStore?: TaskStore
+  imageStore?: ImageStore
 }) => {
   const promptMaxLen = 2000
 
@@ -110,6 +113,69 @@ export const registerVertexRoutes = (router: Router, deps: {
         )
       )
     }
+    }
+  )
+
+  router.post(
+    '/vertex/image-generation',
+    createRateLimit({
+      windowMs: 60_000,
+      max: 20, // Higher limit for image generation steps
+    }),
+    async (req, res) => {
+      try {
+        if (!deps.googleProjectId) {
+          res.status(500).json(fail({ message: 'GOOGLE_PROJECT_ID 未配置', error: 'GOOGLE_PROJECT_ID 未配置', code: 'CONFIG_MISSING', status: 500 }))
+          return
+        }
+
+        const input = req.body ?? {}
+        const prompt = input?.prompt
+        
+        if (!prompt || typeof prompt !== 'string') {
+          res.status(400).json(fail({ message: 'prompt 必填', error: 'prompt 必填', code: 'VALIDATION', status: 400 }))
+          return
+        }
+
+        const result = await createImagenTask({
+          input: {
+            model: input.model,
+            prompt: prompt.trim(),
+            referenceImageBase64: input.referenceImageBase64,
+            negative_prompt: input.negative_prompt,
+            sampleCount: 1,
+            seed: input.seed
+          },
+          googleProjectId: deps.googleProjectId,
+          googleLocation: deps.googleLocation,
+          googleAuth: deps.googleAuth,
+          googleAxios: deps.googleAxios,
+        })
+
+        const jobId = input.jobId
+
+        // If imageStore is available, save the image and return URL
+        if (deps.imageStore && result.bytesBase64Encoded) {
+          const filename = await deps.imageStore.saveBase64Image(result.bytesBase64Encoded, result.mimeType, jobId)
+          const imageUrl = jobId ? `/images/${jobId}/${filename}` : `/images/${filename}`
+          
+          res.json(ok({
+            ...result,
+            imageUrl
+          }))
+        } else {
+          res.json(ok(result))
+        }
+
+      } catch (error: any) {
+        const status = Number(error?.status) || 500
+        res.status(status).json(fail({ 
+          message: error.message || 'Image Generation Failed', 
+          error: error.message,
+          details: error.data, // Map data to details
+          status 
+        }))
+      }
     }
   )
 }

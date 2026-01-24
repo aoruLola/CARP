@@ -12,8 +12,46 @@
     <!-- Background Overlay (Empty State) -->
     <div v-if="tasks.length === 0" class="absolute inset-0 bg-black/40 z-0"></div>
 
+    <!-- Page Switcher -->
+    <div class="absolute top-8 left-0 right-0 z-50 flex justify-center px-4 pointer-events-auto">
+      <div class="bg-white/40 backdrop-blur-2xl border border-white/40 rounded-[2rem] p-2 shadow-2xl shadow-black/5 flex items-center gap-2 transition-all hover:bg-white/60">
+        <router-link 
+          to="/i2v" 
+          class="px-4 py-2 rounded-xl text-sm font-medium transition-all duration-300 flex items-center gap-2"
+          :class="$route.path === '/i2v' ? 'bg-white text-black' : 'text-white/80 hover:text-white'"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+          <span>图像到视频</span>
+        </router-link>
+        <router-link 
+          to="/sequential" 
+          class="px-4 py-2 rounded-xl text-sm font-medium transition-all duration-300 flex items-center gap-2"
+          :class="$route.path === '/sequential' ? 'bg-white text-black' : 'text-white/80 hover:text-white'"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+          <span>顺序生成</span>
+        </router-link>
+        <router-link 
+          to="/sequential-veo" 
+          class="px-4 py-2 rounded-xl text-sm font-medium transition-all duration-300 flex items-center gap-2"
+          :class="$route.path === '/sequential-veo' ? 'bg-white text-black' : 'text-white/80 hover:text-white'"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          <span>分段视频</span>
+        </router-link>
+        <router-link 
+          to="/chat" 
+          class="px-4 py-2 rounded-xl text-sm font-medium transition-all duration-300 flex items-center gap-2"
+          :class="$route.path === '/chat' ? 'bg-white text-black' : 'text-white/80 hover:text-white'"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+          <span>智能对话</span>
+        </router-link>
+      </div>
+    </div>
+
     <!-- Background Grid Area -->
-    <div class="absolute inset-0 p-4 pb-32 transition-all duration-500 ease-out z-10" :class="{'pointer-events-none': tasks.length === 0}">
+    <div class="absolute inset-0 p-4 pb-32 pt-24 transition-all duration-500 ease-out z-10" :class="{'pointer-events-none': tasks.length === 0}">
       
       <!-- Empty State -->
       <div v-if="tasks.length === 0"></div>
@@ -145,6 +183,11 @@
           <!-- Controls Group -->
           <div class="flex items-center gap-2 pr-1">
              
+             <!-- Sequential Gen Link -->
+             <router-link to="/sequential" class="w-10 h-10 rounded-full bg-black/5 hover:bg-black/10 active:scale-95 border border-white/10 text-white hover:text-white/80 transition-all flex items-center justify-center hover:shadow-sm group" title="顺序生成">
+                <svg class="w-5 h-5 drop-shadow-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+             </router-link>
+
              <!-- Settings Button -->
              <n-popover trigger="click" placement="top" :raw="true" :show-arrow="false" style="padding: 0; background: transparent; box-shadow: none;" @update:show="(val) => !val && (settingsMenu = 'main')">
                 <template #trigger>
@@ -201,6 +244,18 @@
                          </div>
                       </button>
 
+                      <!-- Audio Item -->
+                      <button v-if="model.startsWith('veo')" @click="settingsMenu = 'audio'" class="flex items-center justify-between px-4 py-3 hover:bg-black/5 transition-colors group">
+                         <div class="flex items-center gap-3">
+                            <svg class="w-4 h-4 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11 5L6 9H2v6h4l5 4V5z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15.54 8.46a5 5 0 010 7.07"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19.07 4.93a10 10 0 010 14.14"></path></svg>
+                            <span class="text-sm text-neutral-900">声音</span>
+                         </div>
+                         <div class="flex items-center gap-1">
+                            <span class="text-xs text-neutral-600">{{ generateAudio ? '生成' : '不生成' }}</span>
+                            <svg class="w-3 h-3 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                         </div>
+                      </button>
+
                       <!-- Count Item -->
                       <button @click="settingsMenu = 'count'" class="flex items-center justify-between px-4 py-3 hover:bg-black/5 transition-colors group">
                          <div class="flex items-center gap-3">
@@ -222,7 +277,7 @@
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                          </button>
                          <span class="ml-2 text-sm text-neutral-900">
-                            {{ settingsMenu === 'model' ? '选择模型' : settingsMenu === 'duration' ? '选择时长' : settingsMenu === 'resolution' ? '选择分辨率' : '生成数量' }}
+                            {{ settingsMenu === 'model' ? '选择模型' : settingsMenu === 'duration' ? '选择时长' : settingsMenu === 'resolution' ? '选择分辨率' : settingsMenu === 'audio' ? '声音' : '生成数量' }}
                          </span>
                       </div>
 
@@ -270,6 +325,22 @@
                          <button @click="resolution = '1080P'; settingsMenu = 'main'" class="w-full text-left px-3 py-2 rounded-lg text-sm text-neutral-800 hover:bg-black/5 hover:text-neutral-900 transition-colors flex items-center justify-between" :class="{'text-neutral-900 bg-black/10': resolution === '1080P'}">
                             <span>1080P</span>
                             <svg v-if="resolution === '1080P'" class="w-4 h-4 text-neutral-900" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                         </button>
+                         <button v-if="model.startsWith('veo')" @click="resolution = '4K'; settingsMenu = 'main'" class="w-full text-left px-3 py-2 rounded-lg text-sm text-neutral-800 hover:bg-black/5 hover:text-neutral-900 transition-colors flex items-center justify-between" :class="{'text-neutral-900 bg-black/10': resolution === '4K'}">
+                            <span>4K</span>
+                            <svg v-if="resolution === '4K'" class="w-4 h-4 text-neutral-900" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                         </button>
+                      </div>
+
+                      <!-- Audio Options -->
+                      <div v-if="settingsMenu === 'audio'" class="p-1">
+                         <button @click="generateAudio = true; settingsMenu = 'main'" class="w-full text-left px-3 py-2 rounded-lg text-sm text-neutral-800 hover:bg-black/5 hover:text-neutral-900 transition-colors flex items-center justify-between" :class="{'text-neutral-900 bg-black/10': generateAudio === true}">
+                            <span>生成声音</span>
+                            <svg v-if="generateAudio === true" class="w-4 h-4 text-neutral-900" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                         </button>
+                         <button @click="generateAudio = false; settingsMenu = 'main'" class="w-full text-left px-3 py-2 rounded-lg text-sm text-neutral-800 hover:bg-black/5 hover:text-neutral-900 transition-colors flex items-center justify-between" :class="{'text-neutral-900 bg-black/10': generateAudio === false}">
+                            <span>不生成声音</span>
+                            <svg v-if="generateAudio === false" class="w-4 h-4 text-neutral-900" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
                          </button>
                       </div>
 
@@ -332,11 +403,12 @@ const model = ref('wan2.6-i2v-flash')
 const imgUrl = ref('')
 const images = ref<string[]>([])
 const prompt = ref('')
-const resolution = ref<'720P' | '1080P'>('720P')
+const resolution = ref<'720P' | '1080P' | '4K'>('720P')
 const duration = ref<number>(5)
 const generationCount = ref<number>(1)
+const generateAudio = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
-const settingsMenu = ref<'main' | 'model' | 'duration' | 'resolution' | 'count'>('main')
+const settingsMenu = ref<'main' | 'model' | 'duration' | 'resolution' | 'audio' | 'count'>('main')
 
 // --- Computed ---
 const runningTasksCount = computed(() => {
@@ -382,6 +454,9 @@ const availableDurations = computed(() => {
 watch(model, () => {
   if (!availableDurations.value.includes(duration.value)) {
     duration.value = defaultDuration.value
+  }
+  if (!model.value.startsWith('veo') && resolution.value === '4K') {
+    resolution.value = '720P'
   }
 })
 
@@ -460,6 +535,8 @@ const submitTask = async () => {
   const currentRes = resolution.value
   const currentDuration = duration.value
   const count = generationCount.value
+  const currentGenerateAudio = generateAudio.value
+  const currentImages = [...images.value]
 
   // Clear inputs
   // imgUrl.value = ''
@@ -487,7 +564,9 @@ const submitTask = async () => {
         data = await createVertexTask({
           model: currentModel,
           prompt: currentPrompt,
-          ...(currentImg ? { img_url: currentImg } : {}),
+          ...(currentImages[0] ? { img_url: currentImages[0] } : {}),
+          ...(currentImages[1] ? { end_img_url: currentImages[1] } : {}),
+          generate_audio: currentGenerateAudio,
           resolution: currentRes,
           duration: currentDuration,
           seed: seed

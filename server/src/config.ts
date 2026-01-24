@@ -6,6 +6,8 @@ export type AppConfig = {
   googleLocation: string
   httpsProxy?: string
   dataDir: string
+  mimoApiKey?: string
+  mimoBaseUrl?: string
 }
 
 export const loadConfig = (): AppConfig => {
@@ -16,6 +18,8 @@ export const loadConfig = (): AppConfig => {
   const googleLocation = process.env.GOOGLE_LOCATION || 'us-central1'
   const httpsProxy = process.env.HTTPS_PROXY || process.env.https_proxy
   const dataDir = process.env.DATA_DIR || '.data'
+  const mimoApiKey = process.env.MIMO_API_KEY
+  const mimoBaseUrl = process.env.MIMO_BASE_URL || 'https://api.mimo.xiaomi.com/v1' // Placeholder default
 
   return {
     port,
@@ -25,5 +29,7 @@ export const loadConfig = (): AppConfig => {
     googleLocation,
     httpsProxy,
     dataDir,
+    mimoApiKey,
+    mimoBaseUrl,
   }
 }
